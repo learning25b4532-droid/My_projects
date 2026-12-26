@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Loan Default Predictor</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 24px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #e8eef4; color: #17263a;
+    }
+    main {
+      width: 100%; max-width: 620px; background: #fff;
+      border-top: 6px solid #1f4e79; border-radius: 8px; padding: 28px;
+      box-shadow: 0 8px 28px rgba(23, 38, 58, .12);
+    }
+    h1 { margin: 0 0 22px; font-size: 1.6rem; text-align: center; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: .9rem; font-weight: 600; }
+    input, select {
+      width: 100%; padding: 10px; font: inherit; font-weight: 400;
+      border: 1px solid #b7c4d3; border-radius: 6px; background: #fff; color: inherit;
+    }
+    input:focus, select:focus, button:focus-visible, .reset:focus-visible {
+      outline: 3px solid #8ab4e0; outline-offset: 1px;
+    }
+    .actions { display: flex; gap: 12px; margin-top: 22px; }
+    button, .reset {
+      flex: 1; padding: 12px; font: inherit; font-weight: 600; text-align: center;
+      border: 2px solid #1f4e79; border-radius: 6px; cursor: pointer; text-decoration: none;
+    }
+    button { background: #1f4e79; color: #fff; }
+    .reset { background: #fff; color: #1f4e79; }
+    .result { margin-top: 22px; padding: 16px; border: 2px solid; border-radius: 6px; text-align: center; }
+    .result p { margin: 4px 0; font-size: 1.15rem; font-weight: 700; }
+    .safe { color: #146c34; background: #e7f6ec; }
+    .risk { color: #b3261e; background: #fdecea; }
+    @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Loan Default Predictor</h1>
+
+    {% set f = request.form %}
+    <form method="post">
+      <div class="grid">
+        <label>Age
+          <input type="number" name="person_age" min="18" max="90" value="{{ f.get('person_age', '') }}" required>
+        </label>
+        <label>Annual income
+          <input type="number" name="person_income" min="1000" value="{{ f.get('person_income', '') }}" required>
+        </label>
+        <label>Home ownership
+          <select name="person_home_ownership">
+            {% for o in ['RENT', 'MORTGAGE', 'OWN', 'OTHER'] %}
+              <option {% if f.get('person_home_ownership') == o %}selected{% endif %}>{{ o }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Employment length (years)
+          <input type="number" name="person_emp_length" min="0" max="76" value="{{ f.get('person_emp_length', '') }}" required>
+        </label>
+        <label>Loan purpose
+          <select name="loan_intent">
+            {% for o in ['EDUCATION', 'MEDICAL', 'VENTURE', 'PERSONAL', 'DEBTCONSOLIDATION', 'HOMEIMPROVEMENT'] %}
+              <option {% if f.get('loan_intent') == o %}selected{% endif %}>{{ o }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Loan amount
+          <input type="number" name="loan_amnt" min="500" max="35000" value="{{ f.get('loan_amnt', '') }}" required>
+        </label>
+        <label>Interest rate (%)
+          <input type="number" name="loan_int_rate" min="5" max="25" step="0.01" value="{{ f.get('loan_int_rate', '') }}" required>
+        </label>
+        <label>Past default on file
+          <select name="cb_person_default_on_file">
+            {% for o in ['N', 'Y'] %}
+              <option {% if f.get('cb_person_default_on_file') == o %}selected{% endif %}>{{ o }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Credit history (years)
+          <input type="number" name="cb_person_cred_hist_length" min="0" max="60" value="{{ f.get('cb_person_cred_hist_length', '') }}" required>
+        </label>
+      </div>
+
+      <div class="actions">
+        <button type="submit">Predict</button>
+        <!-- Reloads a blank form. type="reset" would keep the submitted values. -->
+        <a class="reset" href="">Reset</a>
+      </div>
+    </form>
+
+    {% if status %}
+      {% set s = status|string|lower %}
+      {% set safe = 'not' in s or 'non' in s or 'no default' in s or s in ['n', 'no', '0', 'safe'] %}
+      <div class="result {{ 'safe' if safe else 'risk' }}" role="status">
+        <p>Status: {{ status }}</p>
+        <p>Grade: {{ grade }}</p>
+      </div>
+    {% endif %}
+  </main>
+</body>
+</html>
