@@ -1,1 +1,12 @@
-myvenv
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.apk
+local.properties
+.gradle/
+build/
+__pycache__/
+*.pyc
+.idea/

@@ -1,0 +1,32 @@
+name: Build Away Agent APK
+on:
+  workflow_dispatch:
+  push:
+    branches: ["away-agent-build"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Test offline classifier
+        run: |
+          mkdir -p /tmp/classifier-tests
+          javac -d /tmp/classifier-tests android/app/src/main/java/in/aaditya/awayagent/Safety.java android/app/src/main/java/in/aaditya/awayagent/LocalReplies.java android/smoke-tests/in/aaditya/awayagent/LocalTest.java
+          java -cp /tmp/classifier-tests in.aaditya.awayagent.LocalTest
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle -p android :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: away-agent-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
