@@ -137,7 +137,7 @@ public final class WhatsAppListener extends NotificationListenerService {
             if(seen.size()>=100) return;
             if(Safety.sensitive(msg.text)) {
                 seen.add(msg.fingerprint);
-                State.status="A selected chat may need attention. No reply or upload.";
+                State.status="A selected chat may need attention. No reply sent.";
                 return;
             }
             if(s.auto && !msg.identity.equals(State.prefs(this).getString("trusted."+digest(msg.sender),""))) {
@@ -151,15 +151,15 @@ public final class WhatsAppListener extends NotificationListenerService {
             if(lastContact.size()>1000) lastContact.clear();
             seen.add(msg.fingerprint); attempts++; lastAttempt=now; lastContact.put(msg.identity,now);
             busy=true;
-            State.status=s.cloud?"Generating a safe response…":"Classifying message locally…";
+            State.status="Classifying message locally…";
             worker.execute(() -> {
                 String answer=null; boolean failed=false;
-                try { if(State.active()==s) answer=AiClient.generate(s,msg.text); } catch(Exception e) { failed=true; }
+                try { if(State.active()==s) answer=LocalReplies.reply(msg.text); } catch(Exception e) { failed=true; }
                 final String result=answer; final boolean error=failed;
                 main.post(() -> {
                     busy=false;
                     if(State.active()!=s || !State.listenerConnected) return;
-                    if(error) { State.status="Backend failed. Nothing sent."; return; }
+                    if(error) { State.status="Local reply engine failed. Nothing sent."; return; }
                     if(result==null) { State.status="Message needs your attention. Nothing sent."; return; }
                     if(findCurrent(s,msg.key,msg.fingerprint)==null) { State.status="Notification changed; reply discarded."; return; }
                     State.Draft d=new State.Draft(s,msg.key,msg.fingerprint,msg.sender,msg.text,State.PREFIX+result);

@@ -24,8 +24,7 @@ public final class MainActivity extends Activity {
             GREEN=Color.rgb(22,107,89), WHITE=Color.WHITE, RED=Color.rgb(145,46,46);
     private LinearLayout root, draftPanel, settingsPanel;
     private TextView status, mode, access, draftText, remaining;
-    private EditText contacts, endpoint, token;
-    private CheckBox cloud, consent;
+    private EditText contacts;
     private Spinner duration;
     private Button review, auto, stop, bind, send, discard;
     private final Handler handler=new Handler();
@@ -82,13 +81,14 @@ public final class MainActivity extends Activity {
         remaining=text("No active session",14,MUTED,false); add(live,remaining,3);
         status=text(State.status,15,TEXT,false); add(live,status,12);
         stop=button("Stop session",RED,WHITE); add(live,stop,12);
-        stop.setOnClickListener(v->{State.stop("Stopped. No new replies or uploads.");refresh();});
+        stop.setOnClickListener(v->{State.stop("Stopped. No new replies.");refresh();});
 
         LinearLayout permissions=panel(root);
         add(permissions,text("Notification access",19,TEXT,true),0);
         access=text("",14,MUTED,false); add(permissions,access,6);
         Button grant=button("Open notification access settings",BG,GREEN);
         add(permissions,grant,10);
+        add(permissions,text("Android notification access is a sensitive system permission that may expose other notifications as well. Away Agent filters for personal WhatsApp before reading message content. Grant access only if you trust this app.",13,MUTED,false),8);
         grant.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
 
         settingsPanel=panel(root);
@@ -100,19 +100,8 @@ public final class MainActivity extends Activity {
         duration=new Spinner(this);
         ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"1 hour","4 hours","8 hours"});
         duration.setAdapter(adapter); add(settingsPanel,duration,4);
-        add(settingsPanel,text("AI connection",19,TEXT,true),16);
-        cloud=new CheckBox(this); cloud.setText("Use cloud AI backend (optional)"); cloud.setTextColor(TEXT);
-        add(settingsPanel,cloud,4);
-        endpoint=field("https://your-backend.example/reply",false);
-        endpoint.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
-        endpoint.setText(State.prefs(this).getString("url","")); add(settingsPanel,endpoint,6);
-        token=field("Private backend token (not OpenAI key)",false);
-        token.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD); add(settingsPanel,token,6);
-        consent=new CheckBox(this); consent.setText("I have informed these contacts and consent to sending eligible message text to my AI provider."); consent.setTextColor(TEXT);
-        add(settingsPanel,consent,6);
-        cloud.setOnCheckedChangeListener((b,on)->{endpoint.setEnabled(on);token.setEnabled(on);consent.setEnabled(on);});
-        endpoint.setEnabled(false);token.setEnabled(false);consent.setEnabled(false);
-        add(settingsPanel,text("Local mode uses a small offline intent classifier to select fixed replies. Cloud mode requires your own backend.",14,MUTED,false),8);
+        add(settingsPanel,text("Offline reply engine",19,TEXT,true),16);
+        add(settingsPanel,text("A small on-device intent classifier selects fixed replies. No Internet permission, API keys, server, or cloud uploads.",14,MUTED,false),8);
 
         review=button("Start review session",GREEN,WHITE); add(root,review,16);
         review.setOnClickListener(v->start(false));
@@ -145,7 +134,7 @@ public final class MainActivity extends Activity {
             for(String k:State.prefs(this).getAll().keySet()) if(k.startsWith("trusted."))e.remove(k);
             e.apply();refresh();
         });
-        add(root,text("No WhatsApp password, QR pairing, contacts permission or Accessibility access. Incoming content is not saved to disk by this app.",13,MUTED,false),12);
+        add(root,text("No Internet, WhatsApp password, QR pairing, contacts permission or Accessibility access. Incoming content is not saved to disk by this app.",13,MUTED,false),12);
         refresh();
     }
 
@@ -159,11 +148,6 @@ public final class MainActivity extends Activity {
         Set<String> names=new HashSet<>();
         for(String n:contacts.getText().toString().split("\\r?\\n")) if(!n.trim().isEmpty())names.add(n.trim());
         if(names.isEmpty() || names.size()>10)return "Enter 1–10 exact, unique contact names.";
-        if(cloud.isChecked()) {
-            if(!consent.isChecked())return "Confirm permission to send eligible message text to your provider.";
-            if(!AiClient.validUrl(endpoint.getText().toString().trim()))return "Enter an HTTPS URL ending in /reply.";
-            if(token.getText().toString().trim().length()<32)return "Enter your private backend token (at least 32 characters).";
-        }
         return null;
     }
     private void validateAndConfirmAuto() {
@@ -177,11 +161,10 @@ public final class MainActivity extends Activity {
         String error=validate();
         if(error!=null){toast(error);return;}
         String names=contacts.getText().toString();
-        String url=endpoint.getText().toString().trim();
         int hours=new int[]{1,4,8}[duration.getSelectedItemPosition()];
-        State.prefs(this).edit().putString("names",names).putString("url",url).apply();
+        State.prefs(this).edit().putString("names",names).remove("url").apply();
         State.draft=null;
-        State.session=new State.Session(hours*3600000L,automatic,cloud.isChecked(),names,url,token.getText().toString().trim());
+        State.session=new State.Session(hours*3600000L,automatic,names);
         State.status="Waiting for a new eligible WhatsApp message.";
         refresh();
     }
@@ -197,13 +180,12 @@ public final class MainActivity extends Activity {
         mode.setTextColor(running?GREEN:MUTED);
         if(running) {
             long left=Math.max(0,Math.min(s.end-System.currentTimeMillis(),s.elapsedEnd-android.os.SystemClock.elapsedRealtime()));
-            remaining.setText(String.format(Locale.US,"%02d h %02d m remaining · %s",left/3600000,(left/60000)%60,s.cloud?"AI backend":"offline assistant"));
+            remaining.setText(String.format(Locale.US,"%02d h %02d m remaining · %s",left/3600000,(left/60000)%60,"offline assistant"));
         } else remaining.setText("No active session");
         status.setText(State.status);
         access.setText(granted && State.listenerConnected?"Connected":granted?"Granted; waiting for Android to connect":"Not granted");
         stop.setEnabled(running); review.setEnabled(!running);auto.setEnabled(!running);
-        contacts.setEnabled(!running);duration.setEnabled(!running);cloud.setEnabled(!running);
-        endpoint.setEnabled(!running&&cloud.isChecked());token.setEnabled(!running&&cloud.isChecked());consent.setEnabled(!running&&cloud.isChecked());
+        contacts.setEnabled(!running);duration.setEnabled(!running);
         State.Draft d=State.draft;
         boolean show=running && d!=null && d.session==s;
         draftPanel.setVisibility(show?View.VISIBLE:View.GONE);

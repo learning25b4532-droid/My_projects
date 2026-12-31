@@ -1,5 +1,4 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.INTERNET"/>
     <application android:label="Away Agent" android:theme="@style/AppTheme"
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:icon="@android:drawable/ic_dialog_email">
@@ -10,7 +9,7 @@
             </intent-filter>
         </activity>
         <service android:name=".WhatsAppListener" android:label="Away Agent notification access"
-            android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            android:exported="false" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService"/>
             </intent-filter>

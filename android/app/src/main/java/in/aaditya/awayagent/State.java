@@ -17,21 +17,17 @@ final class State {
 
     static final class Session {
         final long start, end, elapsedEnd;
-        final boolean auto, cloud;
+        final boolean auto;
         final Set<String> allowed;
-        final String url, token;
-        Session(long durationMs, boolean auto, boolean cloud, String names, String url, String token) {
+        Session(long durationMs, boolean auto, String names) {
             start = System.currentTimeMillis();
             end = start + durationMs;
             elapsedEnd = android.os.SystemClock.elapsedRealtime() + durationMs;
             this.auto = auto;
-            this.cloud = cloud;
             allowed = new HashSet<>();
             for (String n : names.split("\\r?\\n")) {
                 if (!n.trim().isEmpty()) allowed.add(n.trim());
             }
-            this.url = url;
-            this.token = token;
         }
         boolean alive() {
             return System.currentTimeMillis() >= start &&
